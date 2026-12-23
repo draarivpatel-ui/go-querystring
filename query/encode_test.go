@@ -883,6 +883,15 @@ func TestValuesNestedStructArray_Options(t *testing.T) {
 			url.Values{"x[0][A]": {"a"}, "x[1][A]": {"b"}},
 		},
 		{
+			"brackets in the name itself are kept",
+			struct {
+				X []nested `url:"x"`
+				Y []nested `url:"x[]"`
+				Z []nested `url:"z,brackets"`
+			}{[]nested{{"a"}}, []nested{{"b"}}, []nested{{"c"}}},
+			url.Values{"x[0][A]": {"a"}, "x[][0][A]": {"b"}, "z[0][A]": {"c"}},
+		},
+		{
 			"numbered",
 			struct {
 				X []nested `url:"x,numbered"`

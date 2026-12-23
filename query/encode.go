@@ -227,6 +227,9 @@ func reflectValue(values url.Values, val reflect.Value, scope string) error {
 				continue
 			}
 
+			// name without the suffix that the brackets option adds
+			baseName := name
+
 			var del string
 			if opts.Contains("comma") {
 				del = ","
@@ -264,7 +267,7 @@ func reflectValue(values url.Values, val reflect.Value, scope string) error {
 					// check the pointer type, as it also has the methods with a value receiver
 					ptrType := reflect.PtrTo(elem.Type())
 					if elem.Kind() == reflect.Struct && elem.Type() != timeType && !ptrType.Implements(encoderType) && !ptrType.Implements(stringerType) {
-						scope := fmt.Sprintf("%s[%d]", strings.TrimSuffix(name, "[]"), i)
+						scope := fmt.Sprintf("%s[%d]", baseName, i)
 						if opts.Contains("numbered") {
 							scope = fmt.Sprintf("%s%d", name, i)
 						}
