@@ -7,6 +7,7 @@ package query
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"net/url"
 	"reflect"
 	"testing"
@@ -827,5 +828,75 @@ func TestValuesNestedStructArray(t *testing.T) {
 	}
 	if !reflect.DeepEqual(values, want) {
 		t.Errorf("Values() = %v, want %v", values, want)
+	}
+}
+
+type version struct{ major, minor int }
+
+func (v version) String() string { return fmt.Sprintf("v%d.%d", v.major, v.minor) }
+
+type ptrVersion struct{ Major, Minor int }
+
+func (v *ptrVersion) String() string { return fmt.Sprintf("v%d.%d", v.Major, v.Minor) }
+
+func TestValuesNestedStructArray_Options(t *testing.T) {
+	type nested struct {
+		A string
+	}
+	tests := []struct {
+		name  string
+		input interface{}
+		want  url.Values
+	}{
+		{
+			"elements with a String method keep their string form",
+			struct {
+				V []version `url:"v"`
+			}{[]version{{1, 2}, {3, 4}}},
+			url.Values{"v": {"v1.2", "v3.4"}},
+		},
+		{
+			"elements with a String method on the pointer keep their string form",
+			struct {
+				V []*ptrVersion `url:"v"`
+				N []*big.Int    `url:"n,brackets"`
+				U []*url.URL    `url:"u,numbered"`
+				W []url.URL     `url:"w"`
+			}{
+				[]*ptrVersion{{1, 2}, {3, 4}},
+				[]*big.Int{big.NewInt(7)},
+				[]*url.URL{{Host: "a"}},
+				[]url.URL{{Host: "a"}},
+			},
+			url.Values{
+				"v":   {"{1 2}", "{3 4}"},
+				"n[]": {fmt.Sprint(*big.NewInt(7))},
+				"u0":  {fmt.Sprint(url.URL{Host: "a"})},
+				"w":   {fmt.Sprint(url.URL{Host: "a"})},
+			},
+		},
+		{
+			"brackets",
+			struct {
+				X []nested `url:"x,brackets"`
+			}{[]nested{{"a"}, {"b"}}},
+			url.Values{"x[0][A]": {"a"}, "x[1][A]": {"b"}},
+		},
+		{
+			"numbered",
+			struct {
+				X []nested `url:"x,numbered"`
+			}{[]nested{{"a"}, {"b"}}},
+			url.Values{"x0[A]": {"a"}, "x1[A]": {"b"}},
+		},
+	}
+	for _, tt := range tests {
+		got, err := Values(tt.input)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
